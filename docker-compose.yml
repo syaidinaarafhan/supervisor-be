@@ -1,0 +1,51 @@
+services:
+  db:
+    image: postgres:latest
+    container_name: db_supervisor
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: hahujeka
+      POSTGRES_DB: supervisor_form
+    ports:
+      - "5438:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+  
+  backend:
+    build: 
+      context: .
+      dockerfile: dockerfile
+    container_name: backend_supervisor
+    ports:
+      - "2002:2002"
+    environment:
+      NODE_ENV: production
+      DB_HOST: db
+      DB_USERNAME: postgres
+      DB_PASSWORD: hahujeka
+      DB_NAME: supervisor_form
+      DATABASE_URL: postgresql://postgres:hahujeka@db:5432/supervisor_form?schema=public
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - .:/usr/src/app
+    command: > 
+      sh -c "
+        echo 'Waiting for database to be ready...' &&
+        sleep 10 &&
+        echo 'Running migrations...' &&
+        npx sequelize-cli db:migrate &&
+        echo 'Starting server...' &&
+        node server.js
+      "
+
+
+volumes:
+  db_data: {}
